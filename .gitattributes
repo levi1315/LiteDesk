@@ -4,3 +4,4 @@
 *.md text eol=crlf
 *.png binary
 *.ico binary
+*.exe binary

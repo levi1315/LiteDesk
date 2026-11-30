@@ -31,7 +31,7 @@
 
 ## 下载与使用
 
-1. 到 [Releases](https://github.com/levi1315/LiteDesk/releases) 页面下载最新的 `DeskOrganizer.exe`
+1. 下载仓库根目录的 `DeskOrganizer.exe`：[点这里直接下载](https://github.com/levi1315/LiteDesk/raw/main/DeskOrganizer.exe)
 2. 把它放到一个**固定的文件夹**里，比如 `D:\Tools\LiteDesk\`。开启开机自启后，系统会记住这个位置，之后别再移动它
 3. 双击运行
 
@@ -139,7 +139,7 @@
 git clone https://github.com/levi1315/LiteDesk.git
 cd LiteDesk
 build.bat test   :: 运行自动测试
-build.bat        :: 编译，生成 bin\DeskOrganizer.exe
+build.bat        :: 编译，生成 bin\DeskOrganizer.exe，并复制一份到根目录
 build.bat icon   :: 重新生成程序图标（可选）
 ```
 

@@ -10,6 +10,9 @@ if "%1"=="test" goto test
 if "%1"=="icon" goto icon
 "%CSC%" /nologo /target:winexe /optimize+ /out:bin\DeskOrganizer.exe /win32icon:assets\app.ico /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll src\*.cs
 if errorlevel 1 exit /b 1
+:: keep a copy in the repo root so downloaders can find it easily
+copy /y bin\DeskOrganizer.exe DeskOrganizer.exe >nul
+if errorlevel 1 echo Warning: root DeskOrganizer.exe is in use and was not updated
 echo Build OK
 exit /b 0
 :test
