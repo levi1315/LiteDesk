@@ -1,19 +1,23 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace DeskOrganizer
 {
+    // 悬浮图标：逐像素透明的分层窗口（和系统桌面图标一样边缘平滑），整块区域都可点击
     public class FloatingIcon : Form
     {
-        // 接近黑色的透明色键：文字抗锯齿产生的边缘会偏暗，看起来像阴影
-        static readonly Color Key = Color.FromArgb(1, 1, 1);
+        const int IconTop = 6;
+        const int TextGap = 4;
 
         public readonly string FilePath;
         readonly Bitmap icon;
         readonly string label;
-        bool pressed, dragging;
+        bool pressed, dragging, hovered;
         Point downCursor, downLocation;
 
         public event Action<FloatingIcon> Moved;
@@ -29,13 +33,9 @@ namespace DeskOrganizer
             ControlBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
-            BackColor = Key;
-            TransparencyKey = Key;
-            DoubleBuffered = true;
             Font = PanelForm.UiFont;
             Size = new Size(84, 92);
             Location = location;
-
         }
 
         protected override CreateParams CreateParams
@@ -43,7 +43,7 @@ namespace DeskOrganizer
             get
             {
                 var cp = base.CreateParams;
-                cp.ExStyle |= 0x80; // WS_EX_TOOLWINDOW
+                cp.ExStyle |= 0x80 | 0x80000; // WS_EX_TOOLWINDOW | WS_EX_LAYERED
                 DesktopPin.ApplyOwner(cp);
                 return cp;
             }
@@ -53,6 +53,7 @@ namespace DeskOrganizer
         {
             base.OnHandleCreated(e);
             DesktopPin.Pin(this);
+            Render();
         }
 
         // WinForms 在窗体显示时会重新设置 owner，所以显示后再挂一次
@@ -74,21 +75,66 @@ namespace DeskOrganizer
             if (h != null) h(this);
         }
 
-        protected override void OnPaint(PaintEventArgs e)
+        // 画到 32 位带透明通道的位图上，再整体交给系统合成
+        void Render()
         {
-            base.OnPaint(e);
-            int iconBottom = 6;
-            if (icon != null)
+            if (!IsHandleCreated) return;
+            using (var bmp = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
             {
-                e.Graphics.DrawImage(icon, (Width - icon.Width) / 2, 6, icon.Width, icon.Height);
-                iconBottom = 6 + icon.Height;
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+
+                    // alpha=1 的底色肉眼不可见，但让整块区域都能接收鼠标；悬停时显示淡淡的高亮
+                    var bg = new Rectangle(1, 1, Width - 2, Height - 2);
+                    using (var path = ScrollList.Rounded(bg, 6))
+                    using (var b = new SolidBrush(hovered ? Color.FromArgb(60, 255, 255, 255) : Color.FromArgb(1, 0, 0, 0)))
+                        g.FillPath(b, path);
+
+                    int textTop = IconTop;
+                    if (icon != null)
+                    {
+                        g.DrawImage(icon, (Width - icon.Width) / 2, IconTop, icon.Width, icon.Height);
+                        textTop = IconTop + icon.Height;
+                    }
+                    textTop += TextGap;
+
+                    // 最多两行，超出用省略号
+                    var rect = new RectangleF(3, textTop, Width - 6, Font.Height * 2 + 2);
+                    using (var fmt = new StringFormat { Alignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter })
+                    {
+                        // 柔和阴影：四周淡一圈，右下再深一点
+                        using (var soft = new SolidBrush(Color.FromArgb(70, 0, 0, 0)))
+                            foreach (var o in new[] { new PointF(-1, 0), new PointF(1, 0), new PointF(0, -1), new PointF(0, 1) })
+                                g.DrawString(label, Font, soft, Offset(rect, o), fmt);
+                        using (var deep = new SolidBrush(Color.FromArgb(150, 0, 0, 0)))
+                            g.DrawString(label, Font, deep, Offset(rect, new PointF(1, 1)), fmt);
+                        g.DrawString(label, Font, Brushes.White, rect, fmt);
+                    }
+                }
+                LayeredWindow.Update(this, bmp);
             }
-            var textRect = new Rectangle(2, iconBottom + 4, Width - 4, Height - iconBottom - 6);
-            var flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
-            var shadow = textRect;
-            shadow.Offset(1, 1);
-            TextRenderer.DrawText(e.Graphics, label, Font, shadow, Color.Black, flags);
-            TextRenderer.DrawText(e.Graphics, label, Font, textRect, Color.White, flags);
+        }
+
+        static RectangleF Offset(RectangleF r, PointF o)
+        {
+            return new RectangleF(r.X + o.X, r.Y + o.Y, r.Width, r.Height);
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            hovered = true;
+            Render();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            hovered = false;
+            Render();
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -134,11 +180,48 @@ namespace DeskOrganizer
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
-            {
-                if (icon != null) icon.Dispose();
-            }
+            if (disposing && icon != null) icon.Dispose();
             base.Dispose(disposing);
+        }
+    }
+
+    // UpdateLayeredWindow 封装：把带透明通道的位图作为窗口内容
+    static class LayeredWindow
+    {
+        [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] struct SIZE { public int CX, CY; }
+        [StructLayout(LayoutKind.Sequential, Pack = 1)]
+        struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
+
+        [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref POINT pptSrc, int crKey, ref BLENDFUNCTION pblend, int flags);
+        [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+        [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr hdc);
+        [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+
+        public static void Update(Form form, Bitmap bmp)
+        {
+            IntPtr screen = GetDC(IntPtr.Zero);
+            IntPtr mem = CreateCompatibleDC(screen);
+            IntPtr hbmp = bmp.GetHbitmap(Color.FromArgb(0)); // 生成预乘透明度的 DIB
+            IntPtr old = SelectObject(mem, hbmp);
+            try
+            {
+                var size = new SIZE { CX = bmp.Width, CY = bmp.Height };
+                var src = new POINT();
+                var dst = new POINT { X = form.Left, Y = form.Top };
+                var blend = new BLENDFUNCTION { BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = 255, AlphaFormat = 1 }; // AC_SRC_ALPHA
+                UpdateLayeredWindow(form.Handle, screen, ref dst, ref size, mem, ref src, 0, ref blend, 2); // ULW_ALPHA
+            }
+            finally
+            {
+                SelectObject(mem, old);
+                DeleteObject(hbmp);
+                DeleteDC(mem);
+                ReleaseDC(IntPtr.Zero, screen);
+            }
         }
     }
 }
