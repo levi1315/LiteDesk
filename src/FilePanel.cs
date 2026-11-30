@@ -192,16 +192,34 @@ namespace DeskOrganizer
 
         void OnItemDrag(List<DesktopEntry> sel)
         {
-            bool cancelled = false;
-            QueryContinueDragEventHandler onQuery = (s, a) => { if (a.EscapePressed) cancelled = true; };
-            GiveFeedbackEventHandler onFeedback = (s, a) => { a.UseDefaultCursors = false; Cursor.Current = Cursors.Hand; };
+            bool detach = false;
+            // 松手在桌面上：取消系统的放下（否则资源管理器会在桌面复制出一个副本），改为生成悬浮图标
+            QueryContinueDragEventHandler onQuery = (s, a) =>
+            {
+                if (a.EscapePressed) { a.Action = DragAction.Cancel; return; }
+                if ((a.KeyState & 1) == 0 && FloatingManager.IsDesktopAt(Cursor.Position))
+                {
+                    detach = true;
+                    a.Action = DragAction.Cancel;
+                }
+            };
+            GiveFeedbackEventHandler onFeedback = (s, a) =>
+            {
+                if (!FloatingManager.IsDesktopAt(Cursor.Position)) return;
+                a.UseDefaultCursors = false;
+                Cursor.Current = Cursors.Hand;
+            };
             list.QueryContinueDrag += onQuery;
             list.GiveFeedback += onFeedback;
-            // 只放自定义格式的数据，不带 FileDrop，避免拖进资源管理器时把文件移走
-            list.DoDragDrop(new DataObject(DragFormat, sel[0].Path), DragDropEffects.Move);
+            // 带上 FileDrop，可以拖进聊天窗口、资源管理器等其他程序；只允许复制/链接，不会把桌面上的文件移走
+            var data = new DataObject(DragFormat, sel[0].Path);
+            var files = new System.Collections.Specialized.StringCollection();
+            foreach (var en in sel) if (!DesktopScanner.IsVirtual(en.Path)) files.Add(en.Path);
+            if (files.Count > 0) data.SetFileDropList(files);
+            list.DoDragDrop(data, DragDropEffects.Copy | DragDropEffects.Link);
             list.QueryContinueDrag -= onQuery;
             list.GiveFeedback -= onFeedback;
-            if (!cancelled) floating.TryDetach(sel.ConvertAll(en => en.Path), Cursor.Position);
+            if (detach) floating.TryDetach(sel.ConvertAll(en => en.Path), Cursor.Position);
         }
 
         protected override void Dispose(bool disposing)

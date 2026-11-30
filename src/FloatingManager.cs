@@ -46,7 +46,7 @@ namespace DeskOrganizer
         }
 
         // 只有松手位置是桌面本身（Progman / WorkerW）时才生成悬浮图标
-        static bool IsDesktopAt(Point screen)
+        public static bool IsDesktopAt(Point screen)
         {
             var hwnd = Native.WindowFromPoint(new Native.POINT { X = screen.X, Y = screen.Y });
             var cls = Native.ClassOf(Native.GetAncestor(hwnd, Native.GA_ROOT));
