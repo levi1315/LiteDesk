@@ -3,7 +3,7 @@ setlocal
 set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 cd /d "%~dp0"
 if not exist bin mkdir bin
-set LOGIC=src\Classifier.cs src\DesktopScanner.cs src\JsonFile.cs src\TodoStore.cs src\ConfigStore.cs
+set LOGIC=src\Classifier.cs src\DesktopScanner.cs src\LinkResolver.cs src\JsonFile.cs src\TodoStore.cs src\ConfigStore.cs
 "%CSC%" /nologo /target:exe /out:bin\Tests.exe /r:System.Web.Extensions.dll %LOGIC% tests\Tests.cs
 if errorlevel 1 exit /b 1
 if "%1"=="test" goto test

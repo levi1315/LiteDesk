@@ -10,6 +10,9 @@ namespace DeskOrganizer
         public string Name;
         public bool IsDirectory;
         public DateTime Modified;
+        // 快捷方式（.lnk）解析出的目标路径；不是快捷方式或解析不了时为 null
+        public string LinkTarget;
+        public bool LinkTargetIsDirectory;
     }
 
     public static class SortMode
@@ -67,7 +70,13 @@ namespace DeskOrganizer
                     DateTime modified;
                     try { modified = File.GetLastWriteTime(p); }
                     catch (Exception) { modified = DateTime.MinValue; }
-                    list.Add(new DesktopEntry { Path = p, IsDirectory = isDir, Name = DisplayName(p, isDir), Modified = modified });
+                    var entry = new DesktopEntry { Path = p, IsDirectory = isDir, Name = DisplayName(p, isDir), Modified = modified };
+                    if (!isDir && p.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+                    {
+                        entry.LinkTarget = LinkResolver.GetTarget(p);
+                        entry.LinkTargetIsDirectory = entry.LinkTarget != null && Directory.Exists(entry.LinkTarget);
+                    }
+                    list.Add(entry);
                 }
             }
             Sort(list, SortMode.Name);

@@ -146,7 +146,7 @@ namespace DeskOrganizer
             pendingRename = pendingSelect = null;
             if (floating.IsFloating(en.Path)) return;
             if (Collapsed) ToggleCollapsed();
-            var cat = classifier.Classify(en.Path, en.IsDirectory);
+            var cat = classifier.Classify(en);
             if (tabs.Selected != cat) tabs.Select(cat);
             if (rename) Native.ForceForeground(Handle);
             list.SelectPath(en.Path, rename);
@@ -184,7 +184,7 @@ namespace DeskOrganizer
             foreach (var en in entries)
             {
                 if (floating.IsFloating(en.Path)) continue;
-                if (classifier.Classify(en.Path, en.IsDirectory) != tabs.Selected) continue;
+                if (classifier.Classify(en) != tabs.Selected) continue;
                 shown.Add(en);
             }
             list.SetItems(shown);

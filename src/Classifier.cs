@@ -39,6 +39,16 @@ namespace DeskOrganizer
             return byExt.TryGetValue(Path.GetExtension(path), out cat) ? cat : Category.Other;
         }
 
+        // 快捷方式按目标分类：指向文件夹归文件夹，指向文档/图片等归对应类别，
+        // 指向程序、未知类型或解析不了的仍归应用
+        public string Classify(DesktopEntry entry)
+        {
+            if (entry.LinkTarget == null) return Classify(entry.Path, entry.IsDirectory);
+            if (entry.LinkTargetIsDirectory) return Category.Folders;
+            var cat = Classify(entry.LinkTarget, false);
+            return cat == Category.Other ? Category.Apps : cat;
+        }
+
         public static Dictionary<string, List<string>> DefaultRules()
         {
             return new Dictionary<string, List<string>>

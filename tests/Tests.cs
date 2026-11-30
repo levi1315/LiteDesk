@@ -27,6 +27,7 @@ static class Tests
         ScannerTests();
         VirtualItemTests();
         SortTests();
+        LinkTests();
         JsonFileTests();
         TodoTests();
         ConfigTests();
@@ -53,7 +54,7 @@ static class Tests
         var c = new Classifier(Classifier.DefaultRules());
         Check(c.Classify(DesktopScanner.ThisPC, false) == Category.Apps, "此电脑归应用");
         Check(DesktopScanner.IsVirtual(DesktopScanner.RecycleBin), "回收站是虚拟项");
-        Check(!DesktopScanner.IsVirtual(@"C:\d.txt"), "普通路径不是虚拟项");
+        Check(!DesktopScanner.IsVirtual(@"C:\d\a.txt"), "普通路径不是虚拟项");
         Check(DesktopScanner.DisplayName(DesktopScanner.ThisPC, false) == "此电脑", "此电脑显示名");
         Check(DesktopScanner.DisplayName(DesktopScanner.RecycleBin, false) == "回收站", "回收站显示名");
         var e = DesktopScanner.Virtual(DesktopScanner.RecycleBin);
@@ -77,6 +78,49 @@ static class Tests
         Check(names.Contains("微信"), "lnk 显示名去掉扩展名");
         Check(list.Any(e => e.Name == "sub" && e.IsDirectory), "目录标记 IsDirectory");
         Check(!names.Contains("desktop.ini"), "排除隐藏/系统文件");
+    }
+
+    // 用 WScript.Shell 创建快捷方式（测试专用）
+    static void MakeLink(string lnk, string target)
+    {
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        var shell = Activator.CreateInstance(shellType);
+        var link = shellType.InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
+        link.GetType().InvokeMember("TargetPath", System.Reflection.BindingFlags.SetProperty, null, link, new object[] { target });
+        link.GetType().InvokeMember("Save", System.Reflection.BindingFlags.InvokeMethod, null, link, null);
+    }
+
+    static void LinkTests()
+    {
+        var d = TempDir();
+        var folder = Path.Combine(d, "资料");
+        Directory.CreateDirectory(folder);
+        var doc = Path.Combine(d, "报表.xlsx");
+        File.WriteAllText(doc, "x");
+        var exe = Path.Combine(d, "tool.exe");
+        File.WriteAllText(exe, "x");
+
+        var scan = Path.Combine(d, "desk");
+        Directory.CreateDirectory(scan);
+        MakeLink(Path.Combine(scan, "资料 - 快捷方式.lnk"), folder);
+        MakeLink(Path.Combine(scan, "报表.lnk"), doc);
+        MakeLink(Path.Combine(scan, "tool.lnk"), exe);
+        File.WriteAllText(Path.Combine(scan, "坏的.lnk"), "not a link");
+
+        var list = DesktopScanner.Scan(new[] { scan });
+        var c = new Classifier(Classifier.DefaultRules());
+        Func<string, string> cat = name => c.Classify(list.First(e => e.Name == name));
+        Check(list.First(e => e.Name == "资料 - 快捷方式").LinkTarget == folder, "解析出快捷方式目标");
+        Check(cat("资料 - 快捷方式") == Category.Folders, "指向文件夹的快捷方式归文件夹");
+        Check(cat("报表") == Category.Docs, "指向文档的快捷方式归文档");
+        Check(cat("tool") == Category.Apps, "指向程序的快捷方式归应用");
+        Check(cat("坏的") == Category.Apps, "解析不了的快捷方式归应用");
+
+        // 目标是未知类型（比如 .msc）也算应用
+        var unknown = new DesktopEntry { Path = @"C:\d\服务.lnk", Name = "服务", LinkTarget = @"C:\Windows\system32\services.msc" };
+        Check(c.Classify(unknown) == Category.Apps, "目标为未知类型的快捷方式归应用");
+        var plain = new DesktopEntry { Path = @"C:\d\a.png", Name = "a.png" };
+        Check(c.Classify(plain) == Category.Images, "普通文件按扩展名");
     }
 
     static void SortTests()
