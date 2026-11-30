@@ -63,6 +63,59 @@ namespace DeskOrganizer
             finally { DestroyIcon(info.hIcon); }
         }
 
+        [DllImport("shell32.dll")]
+        static extern int SHGetImageList(int iImageList, ref Guid riid, out IntPtr ppv);
+
+        [DllImport("comctl32.dll")]
+        static extern IntPtr ImageList_GetIcon(IntPtr himl, int i, uint flags);
+
+        const uint SHGFI_SYSICONINDEX = 0x4000, SHGFI_OVERLAYINDEX = 0x40;
+        const int SHIL_LARGE = 0, SHIL_EXTRALARGE = 2, SHIL_JUMBO = 4;
+        const uint ILD_TRANSPARENT = 0x1;
+        static Guid IID_IImageList = new Guid("46EB5926-582E-4017-9FDF-E8998DAA0950");
+
+        // 指定像素大小的图标（和系统桌面一样从系统图标库取，快捷方式带箭头）；取不到时退回 32px
+        public static Bitmap GetIcon(string path, int size)
+        {
+            var info = new SHFILEINFO();
+            uint flags = SHGFI_SYSICONINDEX | SHGFI_OVERLAYINDEX;
+            bool ok;
+            if (DesktopScanner.IsVirtual(path))
+            {
+                IntPtr pidl;
+                uint attrs;
+                if (SHParseDisplayName(path, IntPtr.Zero, out pidl, 0, out attrs) != 0 || pidl == IntPtr.Zero) return GetIcon(path, true);
+                try { ok = SHGetFileInfoPidl(pidl, 0, ref info, (uint)Marshal.SizeOf(info), flags | SHGFI_PIDL) != IntPtr.Zero; }
+                finally { CoTaskMemFree(pidl); }
+            }
+            else ok = SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf(info), flags) != IntPtr.Zero;
+            if (!ok) return GetIcon(path, true);
+
+            int list = size <= 32 ? SHIL_LARGE : size <= 48 ? SHIL_EXTRALARGE : SHIL_JUMBO;
+            IntPtr himl;
+            if (SHGetImageList(list, ref IID_IImageList, out himl) != 0 || himl == IntPtr.Zero) return GetIcon(path, true);
+            int index = info.iIcon & 0xFFFFFF;
+            uint overlay = (uint)((info.iIcon >> 24) & 0xFF) << 8; // INDEXTOOVERLAYMASK
+            IntPtr hIcon = ImageList_GetIcon(himl, index, ILD_TRANSPARENT | overlay);
+            if (hIcon == IntPtr.Zero) return GetIcon(path, true);
+            try
+            {
+                using (var icon = Icon.FromHandle(hIcon))
+                using (var bmp = icon.ToBitmap())
+                {
+                    if (bmp.Width == size) return new Bitmap(bmp);
+                    var scaled = new Bitmap(size, size);
+                    using (var g = Graphics.FromImage(scaled))
+                    {
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        g.DrawImage(bmp, 0, 0, size, size);
+                    }
+                    return scaled;
+                }
+            }
+            finally { DestroyIcon(hIcon); }
+        }
+
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct SHFILEOPSTRUCT
         {

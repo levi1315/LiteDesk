@@ -11,8 +11,10 @@ namespace DeskOrganizer
     // 悬浮图标：逐像素透明的分层窗口（和系统桌面图标一样边缘平滑），整块区域都可点击
     public class FloatingIcon : Form
     {
-        const int IconTop = 6;
+        // 和系统桌面图标的布局一致：图标顶部留 2px，图标和文字之间 4px
+        const int IconTop = 2;
         const int TextGap = 4;
+        readonly int iconSize;
 
         public readonly string FilePath;
         readonly Bitmap icon;
@@ -27,14 +29,15 @@ namespace DeskOrganizer
         {
             FilePath = path;
             label = DesktopScanner.DisplayName(path, Directory.Exists(path));
-            icon = Shell.GetIcon(path, true);
+            iconSize = DesktopMetrics.IconSize;
+            icon = Shell.GetIcon(path, iconSize);
 
             FormBorderStyle = FormBorderStyle.None;
             ControlBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
-            Font = PanelForm.UiFont;
-            Size = new Size(84, 92);
+            Font = DesktopMetrics.TitleFont;
+            Size = DesktopMetrics.Spacing;
             Location = location;
         }
 
@@ -87,24 +90,24 @@ namespace DeskOrganizer
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
-                    // alpha=1 的底色肉眼不可见，但让整块区域都能接收鼠标；悬停时显示淡淡的高亮
-                    var bg = new Rectangle(1, 1, Width - 2, Height - 2);
-                    using (var path = ScrollList.Rounded(bg, 6))
-                    using (var b = new SolidBrush(hovered ? Color.FromArgb(60, 255, 255, 255) : Color.FromArgb(1, 0, 0, 0)))
-                        g.FillPath(b, path);
-
-                    int textTop = IconTop;
-                    if (icon != null)
-                    {
-                        g.DrawImage(icon, (Width - icon.Width) / 2, IconTop, icon.Width, icon.Height);
-                        textTop = IconTop + icon.Height;
-                    }
-                    textTop += TextGap;
-
+                    int textTop = IconTop + iconSize + TextGap;
                     // 最多两行，超出用省略号
                     var rect = new RectangleF(3, textTop, Width - 6, Font.Height * 2 + 2);
                     using (var fmt = new StringFormat { Alignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter })
                     {
+                        // 高亮范围和系统一样只包住图标和文字；平时 alpha=1 肉眼不可见，但整块都能接收鼠标
+                        float textH = Math.Min(rect.Height, g.MeasureString(label, Font, (int)rect.Width, fmt).Height);
+                        var bg = new Rectangle(1, 0, Width - 2, (int)Math.Ceiling(textTop + textH + 3));
+                        using (var path = ScrollList.Rounded(bg, 3))
+                        using (var b = new SolidBrush(hovered ? Color.FromArgb(70, 255, 255, 255) : Color.FromArgb(1, 0, 0, 0)))
+                            g.FillPath(b, path);
+                        if (hovered)
+                            using (var path = ScrollList.Rounded(bg, 3))
+                            using (var pen = new Pen(Color.FromArgb(90, 255, 255, 255)))
+                                g.DrawPath(pen, path);
+
+                        if (icon != null) g.DrawImage(icon, (Width - iconSize) / 2, IconTop, iconSize, iconSize);
+
                         // 柔和阴影：四周淡一圈，右下再深一点
                         using (var soft = new SolidBrush(Color.FromArgb(70, 0, 0, 0)))
                             foreach (var o in new[] { new PointF(-1, 0), new PointF(1, 0), new PointF(0, -1), new PointF(0, 1) })

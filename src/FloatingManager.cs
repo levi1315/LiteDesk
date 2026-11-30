@@ -35,6 +35,9 @@ namespace DeskOrganizer
         void Show(FloatingEntry f)
         {
             if (windows.ContainsKey(f.Path)) return;
+            // 旧版本保存的位置没有对齐网格，这里统一吸附一次
+            var cell = FreeCell(DesktopMetrics.NearestCell(new Point(f.X, f.Y)), f.Path);
+            if (cell.X != f.X || cell.Y != f.Y) { f.X = cell.X; f.Y = cell.Y; store.Save(); }
             var w = new FloatingIcon(f.Path, new Point(f.X, f.Y));
             w.Moved += OnMoved;
             w.RetractRequested += win => Retract(win.FilePath);
@@ -50,21 +53,34 @@ namespace DeskOrganizer
             return cls == "Progman" || cls == "WorkerW";
         }
 
-        // 多个文件一起拖出时，从松手位置开始按每行 4 个排成网格
+        // 找一个没被其他悬浮图标占用的网格：先往下找，到底了换到右边一列的顶部（和系统桌面排列方式一致）
+        Point FreeCell(Point cell, string self)
+        {
+            var s = DesktopMetrics.Spacing;
+            var area = Screen.FromPoint(cell).WorkingArea;
+            var c = cell;
+            for (int guard = 0; guard < 2000; guard++)
+            {
+                var at = c;
+                bool taken = Entries.Any(f => !string.Equals(f.Path, self, StringComparison.OrdinalIgnoreCase) && f.X == at.X && f.Y == at.Y);
+                if (!taken) return c;
+                c.Y += s.Height;
+                if (c.Y + s.Height > area.Bottom) { c.Y = DesktopMetrics.CellAt(area.Location).Y; c.X += s.Width; }
+            }
+            return cell;
+        }
+
+        // 松手位置所在的网格开始放；多个文件依次往下排
         public void TryDetach(IList<string> paths, Point screen)
         {
             if (!IsDesktopAt(screen)) return;
-            const int perRow = 4, cellW = 90, cellH = 100;
+            var start = DesktopMetrics.CellAt(screen);
             int n = 0;
             foreach (var path in paths)
             {
                 if (IsFloating(path)) continue;
-                var f = new FloatingEntry
-                {
-                    Path = path,
-                    X = screen.X - 42 + (n % perRow) * cellW,
-                    Y = screen.Y - 24 + (n / perRow) * cellH,
-                };
+                var cell = FreeCell(start, path);
+                var f = new FloatingEntry { Path = path, X = cell.X, Y = cell.Y };
                 Entries.Add(f);
                 Show(f);
                 n++;
@@ -77,8 +93,10 @@ namespace DeskOrganizer
             if (panelBounds().Contains(Cursor.Position)) { Retract(w.FilePath); return; }
             var f = Entries.FirstOrDefault(x => string.Equals(x.Path, w.FilePath, StringComparison.OrdinalIgnoreCase));
             if (f == null) return;
-            f.X = w.Left;
-            f.Y = w.Top;
+            var cell = FreeCell(DesktopMetrics.NearestCell(w.Location), f.Path);
+            f.X = cell.X;
+            f.Y = cell.Y;
+            w.Location = cell;
             store.Save();
         }
 
