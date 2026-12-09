@@ -24,6 +24,8 @@ namespace DeskOrganizer
         readonly SynchronizationContext syncContext = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         bool userShowsIcons;
         System.Windows.Forms.Timer restartTimer;
+        // 资源管理器随时可能切到 WorkerW 分离模式，定期检查以免桌面变黑
+        readonly System.Windows.Forms.Timer hostTimer = new System.Windows.Forms.Timer { Interval = 1000 };
 
         public TrayApp()
         {
@@ -72,6 +74,9 @@ namespace DeskOrganizer
                 try { syncContext.Post(_ => { Shutdown(); ExitThread(); }, null); } catch (Exception) { }
             }, null, Timeout.Infinite, true);
             Application.ApplicationExit += (s, e) => Shutdown();
+
+            hostTimer.Tick += (s, e) => DesktopIcons.SyncHost();
+            hostTimer.Start();
         }
 
         static Rectangle DefaultBounds(int indexFromRight, int width, int height)
@@ -236,8 +241,10 @@ namespace DeskOrganizer
             if (shutDown) return;
             shutDown = true;
             if (restartTimer != null) { restartTimer.Stop(); restartTimer.Dispose(); restartTimer = null; }
+            hostTimer.Dispose();
             TeardownUi();
             RestoreDesktopIcons();
+            DesktopIcons.ReleaseHost();
             tray.Visible = false;
             tray.Dispose();
             exitWait.Unregister(null);

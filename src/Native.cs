@@ -13,7 +13,7 @@ namespace DeskOrganizer
         public const int WM_NCHITTEST = 0x0084;
         public const int WM_WINDOWPOSCHANGING = 0x0046;
         public const int EM_SETCUEBANNER = 0x1501;
-        public const int GWL_HWNDPARENT = -8;
+        public const int GWL_HWNDPARENT = -8, GWL_STYLE = -16;
         public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
         public const uint GA_ROOT = 2;
         public static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
@@ -35,6 +35,8 @@ namespace DeskOrganizer
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
         [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
         [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+        [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int cmd);
+        [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hwnd, int index);
         [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wParam, string lParam);
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtr")] static extern IntPtr SetWindowLongPtr64(IntPtr hwnd, int index, IntPtr value);
