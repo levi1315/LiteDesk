@@ -44,6 +44,7 @@ namespace DeskOrganizer
         {
             list.BackColor = Theme.Back;
             inputBox.BackColor = Theme.InputBack;
+            inputBox.Height = 30 + Theme.ExtraHeight;
             input.BackColor = Theme.InputBack;
             input.ForeColor = Theme.Fore;
         }

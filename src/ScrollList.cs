@@ -13,7 +13,9 @@ namespace DeskOrganizer
         const int Gutter = 10;
         const int MinThumb = 24;
 
-        protected readonly int RowHeight;
+        readonly int baseRowHeight;
+        // 默认字号下的行高，字号调大时随之增加
+        protected int RowHeight { get { return baseRowHeight + Theme.ExtraHeight; } }
         int scrollY;
         int hover = -1;
         bool barHover, barDragging;
@@ -26,7 +28,7 @@ namespace DeskOrganizer
 
         protected ScrollList(int rowHeight)
         {
-            RowHeight = rowHeight;
+            baseRowHeight = rowHeight;
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             BackColor = Theme.Back;
             tipTimer.Tick += (s, e) => ShowTip();
@@ -82,6 +84,14 @@ namespace DeskOrganizer
         {
             base.OnResize(e);
             scrollY = Math.Max(0, Math.Min(scrollY, MaxScroll));
+        }
+
+        // 字号改变会改变行高
+        protected override void OnFontChanged(EventArgs e)
+        {
+            base.OnFontChanged(e);
+            scrollY = Math.Max(0, Math.Min(scrollY, MaxScroll));
+            Invalidate();
         }
 
         Rectangle ThumbRect()
@@ -301,7 +311,7 @@ namespace DeskOrganizer
 
         static Size Measure(string text)
         {
-            var s = TextRenderer.MeasureText(text, PanelForm.UiFont, new Size(MaxWidth, int.MaxValue), Flags);
+            var s = TextRenderer.MeasureText(text, Theme.Font, new Size(MaxWidth, int.MaxValue), Flags);
             return new Size(Math.Min(s.Width, MaxWidth) + Pad * 2, s.Height + Pad * 2);
         }
 
@@ -311,7 +321,7 @@ namespace DeskOrganizer
             using (var b = new SolidBrush(Theme.InputBack)) e.Graphics.FillRectangle(b, r);
             using (var pen = new Pen(Theme.Line)) e.Graphics.DrawRectangle(pen, r.X, r.Y, r.Width - 1, r.Height - 1);
             var textRect = new Rectangle(r.X + Pad, r.Y + Pad, r.Width - Pad * 2, r.Height - Pad * 2);
-            TextRenderer.DrawText(e.Graphics, current, PanelForm.UiFont, textRect, Theme.Fore, Flags);
+            TextRenderer.DrawText(e.Graphics, current, Theme.Font, textRect, Theme.Fore, Flags);
         }
     }
 }

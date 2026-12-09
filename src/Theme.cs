@@ -23,14 +23,29 @@ namespace DeskOrganizer
             new KeyValuePair<string, Color>("奶白", Color.FromArgb(0xF5, 0xF2, 0xEC)),
         };
 
+        public const float DefaultFontSize = 9f;
+
+        // 面板内容字号档位（磅）
+        public static readonly KeyValuePair<string, float>[] FontSizes =
+        {
+            new KeyValuePair<string, float>("小（默认）", DefaultFontSize),
+            new KeyValuePair<string, float>("中", 10.5f),
+            new KeyValuePair<string, float>("大", 12f),
+            new KeyValuePair<string, float>("特大", 14f),
+        };
+
         public static Color Back { get; private set; }
         public static double Opacity { get; private set; }
         public static event Action Changed;
+        // 面板内容字体；旧字体可能仍被控件引用，所以换档时不释放
+        public static Font Font { get; private set; }
+        public static float FontSize { get { return Font.Size; } }
 
         static Theme()
         {
             Back = DefaultBack;
             Opacity = DefaultOpacity;
+            Font = PanelForm.UiFont;
         }
 
         public static bool IsLight { get { return Back.GetBrightness() > 0.6f; } }
@@ -47,6 +62,18 @@ namespace DeskOrganizer
             var h = Changed;
             if (h != null) h();
         }
+
+        public static void SetFontSize(float size)
+        {
+            size = Math.Max(8f, Math.Min(20f, size));
+            if (Math.Abs(size - Font.Size) < 0.01f) return;
+            Font = new Font(PanelForm.UiFont.FontFamily, size);
+            var h = Changed;
+            if (h != null) h();
+        }
+
+        // 相对默认字体多出的行高，用于让各行、各栏随字号同步变高
+        public static int ExtraHeight { get { return Math.Max(0, Font.Height - PanelForm.UiFont.Height); } }
 
         // amount 为 a 的占比
         static Color Blend(Color a, Color b, double amount)

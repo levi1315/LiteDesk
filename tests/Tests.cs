@@ -205,15 +205,18 @@ static class Tests
         Check(s.Config.SelectedTab == Category.Docs, "默认 Tab 为文档");
         Check(s.Config.Floating.Count == 0, "默认无悬浮图标");
         Check(s.Config.FilePanel == null, "默认无面板位置");
+        Check(s.Config.FontSize == 0, "默认字号为 0（使用默认）");
 
         s.Config.FilePanel = new PanelBounds { X = 1, Y = 2, W = 300, H = 400 };
         s.Config.Floating.Add(new FloatingEntry { Path = @"C:\a.txt", X = 5, Y = 6 });
         s.Config.SelectedTab = Category.Images;
+        s.Config.FontSize = 12;
         s.Save();
 
         var r = new ConfigStore(p).Config;
         Check(r.FilePanel != null && r.FilePanel.W == 300, "面板位置持久化");
         Check(r.Floating.Count == 1 && r.Floating[0].Y == 6, "悬浮图标持久化");
         Check(r.SelectedTab == Category.Images, "Tab 持久化");
+        Check(r.FontSize == 12, "字号持久化");
     }
 }

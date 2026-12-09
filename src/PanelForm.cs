@@ -33,7 +33,7 @@ namespace DeskOrganizer
             StartPosition = FormStartPosition.Manual;
             BackColor = Theme.Back;
             ForeColor = Theme.Fore;
-            Font = UiFont;
+            Font = Theme.Font;
             Opacity = Theme.Opacity;
             DoubleBuffered = true;
             ResizeRedraw = true;
@@ -89,6 +89,7 @@ namespace DeskOrganizer
             BackColor = Theme.Back;
             ForeColor = Theme.Fore;
             Opacity = Theme.Opacity;
+            Font = Theme.Font;
             ApplyTheme();
             Invalidate(true);
         }
@@ -131,7 +132,7 @@ namespace DeskOrganizer
         {
             base.OnPaint(e);
             var g = e.Graphics;
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(10, 0, Width - 20 - ButtonWidth * 2, TitleHeight), Theme.Fore,
+            TextRenderer.DrawText(g, Text, UiFont, new Rectangle(10, 0, Width - 20 - ButtonWidth * 2, TitleHeight), Theme.Fore,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
 
             // 收起/展开按钮：展开时画 ︿，收起时画 ﹀

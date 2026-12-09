@@ -104,6 +104,7 @@ namespace DeskOrganizer
         {
             list.BackColor = Theme.Back;
             tabs.BackColor = Theme.Back;
+            tabs.Height = 28 + Theme.ExtraHeight;
             tabs.Invalidate();
         }
 

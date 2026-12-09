@@ -35,6 +35,7 @@ namespace DeskOrganizer
 
             Theme.Set(Theme.FromHex(store.Config.BackColor, Theme.DefaultBack),
                 store.Config.Opacity > 0 ? store.Config.Opacity : Theme.DefaultOpacity);
+            if (store.Config.FontSize > 0) Theme.SetFontSize((float)store.Config.FontSize);
             HideDesktopIcons();
             BuildUi();
 
@@ -102,7 +103,7 @@ namespace DeskOrganizer
             todoPanel.Show();
         }
 
-        // 外观：背景色（系统颜色对话框）+ 透明度档位 + 恢复默认
+        // 外观：背景色（系统颜色对话框）+ 透明度档位 + 字体大小 + 恢复默认
         ToolStripMenuItem BuildAppearanceMenu()
         {
             var root = new ToolStripMenuItem("外观");
@@ -137,8 +138,24 @@ namespace DeskOrganizer
                     item.Checked = Math.Abs((double)item.Tag - Theme.Opacity) < 0.05;
             };
             root.DropDownItems.Add(opacityRoot);
+            var fontRoot = new ToolStripMenuItem("字体大小");
+            foreach (var preset in Theme.FontSizes)
+            {
+                float size = preset.Value;
+                fontRoot.DropDownItems.Add(new ToolStripMenuItem(preset.Key, null, (s, e) => ApplyFontSize(size)) { Tag = size });
+            }
+            fontRoot.DropDownOpening += (s, e) =>
+            {
+                foreach (ToolStripMenuItem item in fontRoot.DropDownItems)
+                    item.Checked = Math.Abs((float)item.Tag - Theme.FontSize) < 0.01f;
+            };
+            root.DropDownItems.Add(fontRoot);
             root.DropDownItems.Add(new ToolStripSeparator());
-            root.DropDownItems.Add("恢复默认", null, (s, e) => ApplyAppearance(Theme.DefaultBack, Theme.DefaultOpacity));
+            root.DropDownItems.Add("恢复默认", null, (s, e) =>
+            {
+                ApplyAppearance(Theme.DefaultBack, Theme.DefaultOpacity);
+                ApplyFontSize(Theme.DefaultFontSize);
+            });
             return root;
         }
 
@@ -185,6 +202,13 @@ namespace DeskOrganizer
             Theme.Set(back, opacity);
             store.Config.BackColor = Theme.ToHex(Theme.Back);
             store.Config.Opacity = Theme.Opacity;
+            store.Save();
+        }
+
+        void ApplyFontSize(float size)
+        {
+            Theme.SetFontSize(size);
+            store.Config.FontSize = Theme.FontSize;
             store.Save();
         }
 

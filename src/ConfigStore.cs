@@ -34,6 +34,8 @@ namespace DeskOrganizer
         public string BackColor { get; set; }
         // 面板不透明度 0.2~1.0，0 表示默认
         public double Opacity { get; set; }
+        // 面板内容字号（磅），0 表示默认
+        public double FontSize { get; set; }
         // 文件排序：SortMode.Newest / SortMode.Name
         public string SortMode { get; set; }
     }
