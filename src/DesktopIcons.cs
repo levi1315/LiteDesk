@@ -56,6 +56,13 @@ namespace DeskOrganizer
             if (host != IntPtr.Zero && !Native.IsWindowVisible(host)) Native.ShowWindow(host, SW_SHOWNA);
         }
 
+        // 宿主 WorkerW 被隐藏时返回其中的 DefView，否则返回 IntPtr.Zero
+        public static IntPtr HiddenDefView()
+        {
+            var host = WorkerWHost();
+            return host != IntPtr.Zero && !Native.IsWindowVisible(host) ? FindDefView() : IntPtr.Zero;
+        }
+
         static IntPtr WorkerWHost()
         {
             var dv = FindDefView();

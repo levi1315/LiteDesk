@@ -26,6 +26,7 @@ namespace DeskOrganizer
         System.Windows.Forms.Timer restartTimer;
         // 资源管理器随时可能切到 WorkerW 分离模式，定期检查以免桌面变黑
         readonly System.Windows.Forms.Timer hostTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+        readonly DesktopRightClick rightClick = new DesktopRightClick();
 
         public TrayApp()
         {
@@ -242,6 +243,7 @@ namespace DeskOrganizer
             shutDown = true;
             if (restartTimer != null) { restartTimer.Stop(); restartTimer.Dispose(); restartTimer = null; }
             hostTimer.Dispose();
+            rightClick.Dispose();
             TeardownUi();
             RestoreDesktopIcons();
             DesktopIcons.ReleaseHost();
